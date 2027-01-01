@@ -613,6 +613,41 @@ def test_unset_cert(
     assert "cert" not in auth_config_source.config["certificates"][repo_name]
 
 
+@pytest.mark.parametrize(
+    ("key", "value", "expected"),
+    [
+        ("cert", "path/to/ca.pem", "path/to/ca.pem"),
+        ("cert", False, "false"),
+        ("client-cert", "path/to/client.pem", "path/to/client.pem"),
+    ],
+)
+@pytest.mark.parametrize("repo_name", ["foo", "foo.bar"])
+def test_display_certificate_setting(
+    tester: CommandTester,
+    config: Config,
+    repo_name: str,
+    key: str,
+    value: str | bool,
+    expected: str,
+) -> None:
+    config.merge({"certificates": {repo_name: {key: value}}})
+
+    tester.execute(f"certificates.{repo_name}.{key}")
+
+    assert tester.io.fetch_output() == f"{expected}\n"
+
+
+def test_display_undefined_certificate_setting(
+    tester: CommandTester, config: Config
+) -> None:
+    config.merge({"certificates": {"foo": {"cert": "path/to/ca.pem"}}})
+
+    with pytest.raises(ValueError) as e:
+        tester.execute("certificates.foo.client-cert")
+
+    assert str(e.value) == "There is no certificates.foo.client-cert setting."
+
+
 def test_config_installer_parallel(
     tester: CommandTester, command_tester_factory: CommandTesterFactory
 ) -> None:

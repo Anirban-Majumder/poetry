@@ -110,6 +110,7 @@ To remove a repository (repo is a short alias for repositories):
             raise RuntimeError("You can not combine a setting value with --unset")
 
         repo_regex = r"^repos?(?:itories)?(?:\.(.+?)(?:\.(url))?)?$"
+        cert_regex = r"^certificates\.(.+)\.(cert|client-cert)$"
 
         # show the value if no value is provided
         if not self.argument("value") and not self.option("unset"):
@@ -151,6 +152,12 @@ To remove a repository (repo is a short alias for repositories):
                     value = repo.get(sub_key, "") if (sub_key := m.group(2)) else repo
 
                 self.line(str(value))
+            elif m := re.match(cert_regex, setting_key):
+                value = config.get(["certificates", m.group(1), m.group(2)])
+                if value is None:
+                    raise ValueError(f"There is no {setting_key} setting.")
+
+                self.line(value if isinstance(value, str) else json.dumps(value))
             else:
                 if setting_key not in Config.settings:
                     raise ValueError(f"There is no {setting_key} setting.")
@@ -257,7 +264,7 @@ To remove a repository (repo is a short alias for repositories):
             return 0
 
         # handle certs
-        m = re.match(r"certificates\.(.+)\.(cert|client-cert)$", self.argument("key"))
+        m = re.match(cert_regex, self.argument("key"))
         if m:
             repository = m.group(1)
             key = m.group(2)
